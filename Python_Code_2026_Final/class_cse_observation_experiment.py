@@ -68,9 +68,10 @@ class ObservationSubsetDAAdapter:
                 f"dimension; got {observation.size}."
             )
 
+        analysis = self.base_das.compute_analysis(Xb, assimilated)
         self.full_observation_history.append(full_observation)
         self.assimilated_observation_history.append(assimilated.copy())
-        return self.base_das.compute_analysis(Xb, assimilated)
+        return analysis
 
 
 def run_single_cse_with_observation_subset(
@@ -103,7 +104,9 @@ def run_single_cse_with_observation_subset(
         **core_kwargs,
     )
 
-    full_history = np.asarray(result["yo_history"], dtype=float)
+    full_history = np.asarray(result["yo_history"], dtype=float).reshape(
+        -1, int(das.xdim)
+    )
     used_history = np.asarray(adapter.assimilated_observation_history, dtype=float)
     if used_history.size == 0:
         used_history = np.empty((0, len(adapter.observed_indices)), dtype=float)

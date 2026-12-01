@@ -1721,6 +1721,7 @@ def run_single_cse(
     multiple_number=None,
     cle_target_output_dir=None,
     ambiguous_regime_policy='stop',
+    numerical_failure_policy='raise',
 ):
     """Run one Qiwen CSE event and optionally export CLE_TARGET inputs.
 
@@ -1746,6 +1747,11 @@ def run_single_cse(
         raise ValueError(
             "candidate_pool must be either 'full' or 'unchanged_bkp', "
             f"got {candidate_pool!r}"
+        )
+    if numerical_failure_policy not in {'raise', 'record_failure'}:
+        raise ValueError(
+            "numerical_failure_policy must be 'raise' or 'record_failure', "
+            f"got {numerical_failure_policy!r}"
         )
 
     n_test_run = experiment_step
@@ -1792,9 +1798,22 @@ def run_single_cse(
     cant_control_run = False
     failure_cycle_run = None
     failure_reason_run = None
+    numerical_stop_cycle_run = None
+    numerical_stop_reason_run = None
     evol_run = None
     hidden_forecast_needs_recompute_run = True
     initial_regime_value_run = evo_history_run[0, 0]
+
+    def record_numerical_stop(cycle, reason):
+        nonlocal cant_control_run, failure_cycle_run, failure_reason_run
+        nonlocal numerical_stop_cycle_run, numerical_stop_reason_run
+        numerical_stop_cycle_run = int(cycle)
+        numerical_stop_reason_run = reason
+        if not cant_control_run:
+            cant_control_run = True
+            failure_cycle_run = int(cycle)
+            failure_reason_run = 'numerical_divergence'
+        print(f'Event {event_index}: numerical divergence at cycle {cycle}: {reason}')
 
     for time_run in range(n_test_run):
         if not np.all(evo_history_run[0, 0:time_run * Ta] * initial_regime_value_run > 0):
@@ -1850,6 +1869,10 @@ def run_single_cse(
                 axis=1,
             )
 
+        if numerical_failure_policy == 'record_failure' and not np.all(np.isfinite(evol_run)):
+            record_numerical_stop(time_run, 'nonfinite_uncontrolled_forecast')
+            break
+
         cycle_perturbed_run = False
         cycle_perturbations_run = np.zeros((Ta, das.xdim), dtype=float)
         cycle_intervention_metadata_run = {
@@ -1878,12 +1901,19 @@ def run_single_cse(
             ).integrate()
             xf_4d_box_run[k] = traj_run[:position + 1, :].T
 
+            if numerical_failure_policy == 'record_failure' and not np.all(np.isfinite(traj_run)):
+                record_numerical_stop(time_run, f'nonfinite_member_forecast_{k}')
+                break
+
             if np.all(xf_4d_box_run[k, 0, :] > 0) or np.all(xf_4d_box_run[k, 0, :] < 0):
                 unchange_ens_run.append(k)
             else:
                 change_ens_run.append(k)
 
             Xf_run[:, k] = np.matrix(xf_4d_box_run[k, :, Ta]).T
+
+        if numerical_stop_cycle_run is not None:
+            break
 
         p_change_run = len(change_ens_run)
         xf_4d_box_history_run.append(xf_4d_box_run.copy())
@@ -2025,6 +2055,13 @@ def run_single_cse(
                     'shift_member': shift_member_run,
                 })
 
+        if numerical_failure_policy == 'record_failure' and (
+            not np.all(np.isfinite(x_original_run))
+            or not np.all(np.isfinite(cycle_perturbations_run))
+        ):
+            record_numerical_stop(time_run, 'nonfinite_controlled_state_or_perturbation')
+            break
+
         if cycle_perturbed_run:
             cycle_perturbed_steps_run = range(time_run * Ta + 1, time_run * Ta + Ta)
             if np.all(evol_run[0, :] * initial_regime_value_run > 0):
@@ -2051,9 +2088,23 @@ def run_single_cse(
         branch_history_run.append(branch_run)
 
         yo_run = x_original_run + rng_run.normal(0, obs_error_std_run, das.xdim)
+        if numerical_failure_policy == 'record_failure' and (
+            not np.all(np.isfinite(Xf_run)) or not np.all(np.isfinite(yo_run))
+        ):
+            record_numerical_stop(time_run, 'nonfinite_prior_or_observation')
+            break
+        try:
+            Xa_run, KH_run = das.compute_analysis(Xf_run, yo_run)
+        except (np.linalg.LinAlgError, FloatingPointError) as exc:
+            if numerical_failure_policy == 'raise':
+                raise
+            record_numerical_stop(time_run, f'analysis_failed: {type(exc).__name__}: {exc}')
+            break
         yo_history_run.append(yo_run.copy())
-        Xa_run, KH_run = das.compute_analysis(Xf_run, yo_run)
         Xa_history_control_run[time_run + 1] = Xa_run
+        if numerical_failure_policy == 'record_failure' and not np.all(np.isfinite(Xa_run)):
+            record_numerical_stop(time_run, 'nonfinite_analysis_ensemble')
+            break
 
         xa_mean_run = np.asarray(Xa_run).mean(axis=1)
         analysis_time_index_run = (time_run + 1) * Ta
@@ -2105,6 +2156,9 @@ def run_single_cse(
         'osse_start_index': int(osse_start_index_run),
         'regime_reference': regime_reference,
         'ambiguous_regime_policy': ambiguous_regime_policy,
+        'numerical_failure_policy': numerical_failure_policy,
+        'numerical_stop_cycle': numerical_stop_cycle_run,
+        'numerical_stop_reason': numerical_stop_reason_run,
         'ambiguous_regime_cycles': list(ambiguous_regime_cycles_run),
         'failure_reason': failure_reason_run,
         'candidate_pool': candidate_pool,
@@ -2133,6 +2187,8 @@ def run_single_cse(
         'success': success_run,
         'failure_cycle': failure_cycle_run,
         'failure_reason': failure_reason_run,
+        'numerical_stop_cycle': numerical_stop_cycle_run,
+        'numerical_stop_reason': numerical_stop_reason_run,
         'control_ratio': control_ratio_run,
         'false_alarm_ratio': false_alarm_ratio_run,
         'success_control_ratio': success_control_ratio_run,
