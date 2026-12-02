@@ -101,3 +101,66 @@ the batch outcome; cached trajectories are reused for later figure changes.
 Generated outputs are not versioned. The repository publishes code and written
 documentation, with notebook execution outputs cleared. The results above are
 a verified local snapshot; binary data and figures are regenerated locally.
+
+## Continuation point: forecast-based invariant z-control rule
+
+The next experiment is separate from the completed mirror-lobe comparison.
+The phase-lead test was considered appropriate, but its results did not support
+the phase-lead hypothesis. Takemasa asked to set the remaining disagreement
+aside and test the invariant rule directly.
+
+### Requirements from the October 29 follow-up
+
+- Use **z-only intervention**. The rule is not defined for x or y control.
+- Keep the **same control-trigger algorithm** as the existing CSE.
+- Allow the new simulation to evolve normally. Changed pushes can change later
+  observations, analyses, triggers, and intervention times; do not force the old
+  intervention schedule or replay the old control decisions.
+- At **each intervention step**, use the forecast state of every ensemble member.
+  First calculate `q_m = x_forecast[m] * (y_forecast[m] - x_forecast[m])` for
+  each member, then calculate `q_bar = mean(q_m)` and use `sign(q_bar)` for
+  the z-push direction.
+- Do **not** substitute `mean(x) * (mean(y) - mean(x))`, or average the member
+  signs instead of their products. Averaging the products preserves the
+  intended meaning for members in different lobes.
+- Report **the number of interventions and the success rate**.
+
+The quantity x(y-x) is unchanged under simultaneous reflection of x and y.
+Equivalently, x times dx/dt has the same sign because sigma is positive.
+Forecast states, not true controlled states or retrospectively observed future
+states, must determine the rule's direction.
+
+### Proposed implementation and comparison after the break
+
+1. Implement the rule in a separate notebook, provisionally number 25, reusing
+   the CSE trigger, forecast machinery, and observation adapter. Preserve the
+   validated notebooks 23/24 and their results.
+2. Verify that products are computed member by member at each within-cycle
+   intervention step, that mixed-lobe ensembles are handled, and that no
+   true-state lobe sign enters the direction decision. Define and record the
+   treatment of zero mean products and nonfinite forecasts.
+3. As the initial comparison, use the existing notebook 23 reference: original
+   Qiwen events 0–39, z-only observations, z-only control, T=4T0, D=0.05,
+   1,000 cycles, identical initial histories and seeds. This baseline setting
+   is proposed for continuity; the quoted instruction explicitly fixes the
+   intervention variable, not a new observation configuration.
+4. Check a small number of events first, including both initial lobes, then
+   execute the 40-event comparison. The reference has 24/40 successes at these
+   settings. Do not select the new rule's timing from the old trajectories.
+5. Report paired per-event outcomes, total successes, actual nonzero pushes,
+   triggered control cycles, and numerical stops. Distinguish a DA control
+   cycle from each within-cycle model-step intervention.
+6. Add a comparison table and trajectory/intervention-count figures, then send
+   the results and address the remaining October 29 points. Consider a wider
+   parameter grid only after validating the first comparison.
+
+**Status on December 2, 2026:** this rule-based experiment has not been
+implemented or run. The 63 completed runs in notebook 24 use the existing
+safe-trajectory CSE construction, not this invariant rule. The 21-event
+mirror-lobe subgroup can provide a secondary comparison, but it does not
+replace the proposed 40-event reference experiment.
+
+The saved trajectory NPZs for event 0 and the completed grid/event JSONs should
+be reused for reference plots. They do not need to be regenerated to resume
+this work. A separate secondary task is to inspect the numerical stop in event
+32 under z control without silently changing the reported 16/21 denominator.

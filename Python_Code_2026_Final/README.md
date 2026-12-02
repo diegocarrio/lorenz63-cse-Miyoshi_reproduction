@@ -306,6 +306,23 @@ Los resultados completos, la reproducción y las limitaciones se describen en
 [la documentación del experimento](Z_ONLY_OBSERVATION_VARIABLE_CONTROL.md).
 Los datos y las figuras generadas permanecen en `outputs/` y no se suben a GitHub.
 
+## Punto de reanudación tras el descanso
+
+Los experimentos de los notebooks 23 y 24 están terminados. El siguiente paso
+es el experimento de **control z-only mediante una regla invariante**, solicitado
+en el intercambio relativo al mensaje del 29 de octubre. La dirección del
+empuje se obtendrá del signo de la **media de los productos por miembro**
+`x_f * (y_f - x_f)`, calculados con los pronósticos en cada paso de intervención.
+Se conservará el algoritmo de activación del control, dejando que los nuevos
+empujes cambien libremente los tiempos posteriores. Hay que informar tanto del
+éxito como del número de intervenciones. No es el experimento del lóbulo espejo
+ya terminado, ni requiere repetir la hipótesis de adelanto de fase, que no
+quedó apoyada por la prueba anterior.
+
+El protocolo pendiente, las decisiones que faltan y la primera comparación
+propuesta están anotados en [la documentación del experimento](Z_ONLY_OBSERVATION_VARIABLE_CONTROL.md#continuation-point-forecast-based-invariant-z-control-rule).
+Este experimento de regla aún no se ha implementado ni ejecutado.
+
 ## Procedencia
 
 La selección se hizo a partir de `Python_Code_2026_New`. Los notebooks CSE corresponden a las variantes marcadas como sólidas en `docs/CSE_QIWEN_VERSIONES_SOLIDAS.md`. El script `tools/build_final_workspace.py` documenta y reproduce la copia y adaptación.
