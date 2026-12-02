@@ -1,14 +1,34 @@
 # Lorenz-63 CSE: Miyoshi et al. reproduction
 
-Research code to reproduce the Lorenz-63 Control Simulation Experiment (CSE)
-with full-state data assimilation and simultaneous control of the `x`, `y`, and
-`z` variables. The final notebook reproduces the parameter grid reported in
-Figure 3(a) and compares the resulting success ratios with the values
-transcribed from the paper.
+Research code for Lorenz-63 Control Simulation Experiments (CSE). The repository
+contains the original full-state reproduction and updated experiments with
+z-only observations and interventions applied separately to x, y, or z.
 
-## Scope
+## Updated experiments: December 2026
 
-This first public release contains only the full-state experiment:
+The updated code is in [Python_Code_2026_Final](Python_Code_2026_Final/README.md).
+Run Jupyter from that directory to use its notebooks and local modules.
+
+- Notebook 23 completes the z-observation/z-control grid: 45 cells, with 40
+  events each (1,800 event runs).
+- Notebook 24, **Variable-specific control with z-only observations**, compares
+  the intervention variable in 21 events whose initial analysis ensembles lie
+  entirely in the mirror lobe. At T = 4T0 and D = 0.05, over 1,000 cycles,
+  successes are 0/21 for x, 0/21 for y, and 16/21 for z. One z run stops
+  numerically and is identified separately from the other unsuccessful runs.
+- The notebook shows the initial analysis/truth distinction, event-level
+  outcomes, and controlled true trajectories against the free nature run.
+
+See the [protocol, verified results, and reproduction instructions](Python_Code_2026_Final/Z_ONLY_OBSERVATION_VARIABLE_CONTROL.md).
+Results concern this event set and parameter choice. Code and documentation
+are versioned; generated scientific data, figures, and notebook outputs are not.
+
+The original root-level notebooks reproduce the Figure 3(a) parameter grid
+with full-state assimilation and simultaneous xyz control.
+
+## Scope of the original release
+
+The original root-level release contains the full-state experiment:
 
 - all three Lorenz-63 variables are observed and assimilated;
 - the CSE perturbation is applied to all three variables (`x`, `y`, and `z`);
@@ -17,7 +37,7 @@ This first public release contains only the full-state experiment:
   Figure 3(a) grid;
 - each experiment uses 40 events and deterministic seeds (`1000 + event index`).
 
-The `z`-only experiments are intentionally outside the scope of this release.
+The newer z-only experiments are provided separately in `Python_Code_2026_Final/`.
 
 ## Requirements
 
